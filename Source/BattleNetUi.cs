@@ -112,7 +112,7 @@ internal sealed class BattleNetUi
                 {
                     // Starting Battle.net.exe again also brings a running launcher back from the notification area.
                     log?.Invoke("Opening Battle.net…");
-                    Process.Start(new ProcessStartInfo(paths.FirstOrDefault() ?? InstalledPath()) { UseShellExecute = true })?.Dispose();
+                    Process.Start(new ProcessStartInfo(StartPath(paths, InstalledPath)) { UseShellExecute = true })?.Dispose();
                     opened = timer.Elapsed;
                 }
                 if (timer.Elapsed > TimeSpan.FromSeconds(90))
@@ -126,13 +126,19 @@ internal sealed class BattleNetUi
             throw;
         }
     }
+    // Battle.net updates itself while running by renaming its own program (to temp_<id>.exe)
+    // and putting the new Battle.net.exe beside it, so the running launcher is recognised by
+    // its process name, not by the file name it now has on disk.
     private static HashSet<string> LauncherPaths()
     {
         var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var process in Process.GetProcessesByName("Battle.net"))
-            using (process) { var path = Native.ProcessPath((uint)process.Id); if (Path.GetFileName(path).Equals("Battle.net.exe", StringComparison.OrdinalIgnoreCase)) paths.Add(path); }
+            using (process) { var path = Native.ProcessPath((uint)process.Id); if (path.Length > 0) paths.Add(path); }
         return paths;
     }
+    // What to start to open (or bring back) Battle.net: the installed Battle.net.exe, never a renamed old copy.
+    internal static string StartPath(IEnumerable<string> running, Func<string> installed) =>
+        running.FirstOrDefault(p => Path.GetFileName(p).Equals("Battle.net.exe", StringComparison.OrdinalIgnoreCase)) ?? installed();
     private static string InstalledPath()
     {
         foreach (var key in new[] { @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Battle.net", @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Battle.net" })

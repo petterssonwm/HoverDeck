@@ -29,6 +29,9 @@ internal static class SelfTests
             Check("Multiple HWNDs from one process are deduplicated", result.Count == 1);
             Check("Path matching ignores Windows path case", Matching.SamePath(a, a.ToUpperInvariant()));
             Check("Empty executable paths never match", !Matching.SamePath("", ""));
+            const string renamed = "C:\\Program Files (x86)\\Battle.net\\temp_55378fa22eff4403dae46bf6f2453db5.exe", launcher = "C:\\Program Files (x86)\\Battle.net\\Battle.net.exe";
+            Check("A Battle.net renamed by its own update is not started again", BattleNetUi.StartPath(new[] { renamed }, () => launcher) == launcher);
+            Check("A running Battle.net.exe is started to bring it back", BattleNetUi.StartPath(new[] { renamed, launcher }, () => "other") == launcher);
             var monitors = new[] { new MonitorInfo("DISPLAY2", false, new(-1920, 0, 1920, 1080), new(-1920, 0, 1920, 1040)), new MonitorInfo("DISPLAY1", true, new(0, 0, 2560, 1440), new(0, 0, 2560, 1400)) };
             Check("Negative-coordinate display layouts are valid", Matching.OnScreen(l.Slots[0].Bounds, monitors));
             Check("Disconnected display placements are rejected", !Matching.OnScreen(new(9000, 9000, 960, 540), monitors));
