@@ -44,6 +44,10 @@ public sealed class Settings
     public bool MinimizeToTray { get; set; } = false;
     public uint HotkeyModifiers { get; set; } = 3;
     public int HotkeyKey { get; set; } = (int)Keys.H;
+    // False: clients are never lifted into the always-on-top band, so other windows can be used over them.
+    public bool ClientsOnTop { get; set; } = true;
+    public uint OnTopHotkeyModifiers { get; set; } = 3;
+    public int OnTopHotkeyKey { get; set; } = (int)Keys.T;
     public string ActiveLayout { get; set; } = "My WoW layout";
     public List<Layout> Layouts { get; set; } = new();
     public BattleNetCatalog BattleNetCatalog { get; set; } = new();

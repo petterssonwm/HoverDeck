@@ -28,6 +28,7 @@ If you run more than one WoW client at a time (multiboxing, or just keeping an a
   - **Direct / private servers:** starts the game executable directly and can optionally fill in the login screen for you (credentials are encrypted with your Windows account).
 - **Hover focus.** Point at a game window and it gets keyboard focus, without clicking and without bringing it to the front. Toggle it with the switch above Start clients or a global shortcut (Ctrl+Alt+H by default). Your original Windows settings are restored when HoverDeck closes, even after a crash. A Ctrl, Shift or Alt you are holding stays held when you move to the next client.
 - **Layers for overlapping clients.** Put a small window (say, a healer) on top of a full-screen main: give it a higher *Layer* and it always stays in front, even when you click or hover-focus the big window behind it. Other apps are never pushed behind your game.
+- **Clients on top, or not.** Press Ctrl+Alt+T to stop HoverDeck keeping clients in front (taskbar coverage and layers), so you can work in other windows over them; press it again to turn it back on.
 - **Apply positions.** Moved a client on the map? An *Apply positions* button appears and moves the open windows into place without launching anything.
 - **Edit or delete any client** from its right-click menu or the client editor.
 - **Close or restart all clients** from the arrow on *Start clients*.

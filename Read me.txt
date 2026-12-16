@@ -1,4 +1,4 @@
-HOVERDECK 1.8.5 — WoW workspace
+HOVERDECK 1.8.6 — WoW workspace
 
 Open HoverDeck.exe. Requires Windows x64, .NET 8 Windows Desktop Runtime and Microsoft Edge WebView2 Runtime.
 Downloads: https://dotnet.microsoft.com/download/dotnet/8.0 and https://developer.microsoft.com/microsoft-edge/webview2/ (Evergreen Runtime).
@@ -114,6 +114,8 @@ This edits extended-desktop positions and the primary monitor. Resolution, rotat
 HOVER FOCUS
 
 Use the Hover focus switch above Start clients or the saved global hotkey. Settings > Hover focus adjusts the delay from 0 to 5000 milliseconds and changes the shortcut; The switch delay is how long the mouse rests on a client before it gets the keyboard; Ctrl+Alt+H and 10 ms are the defaults for new installs. Actual timing follows native Windows activation.
+
+Clients on top: while a WoW client has focus, HoverDeck keeps some clients in Windows' always-in-front group (taskbar coverage for fullscreen-windowed clients, and clients above the lowest layer). To work in other programs over your clients, press Ctrl+Alt+T: HoverDeck puts every client it lifted back to normal stacking and stops lifting them, so other windows can be used in front of them. Press it again to turn it back on. It is also in the notification-area menu (Keep clients on top) and in Settings > Hover focus, where the shortcut can be changed. While it is off, the status line says so; the choice is remembered. Hover focus is separate and keeps its own switch and shortcut.
 
 Only game executable paths configured in saved layouts are eligible. Hover focus gives keyboard focus without clicking or typing and uses Windows' no-raise tracking mode. Fullscreen-windowed taskbar coverage separately adjusts the relevant game windows' stacking while WoW is active. Hover focus pauses while mouse buttons are held and while launch/login setup is active.
 

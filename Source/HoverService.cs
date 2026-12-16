@@ -46,6 +46,7 @@ public sealed class HoverService : IDisposable
     private HoverSnapshot? snapshot;
     private volatile HashSet<nint> eligible = new();
     private bool enabled, nativeEnabled, suspended;
+    private volatile bool keepOnTop = true;
     private System.Windows.Forms.Timer? carryTimer;
     private nint carryWindow;
     private int carryCount;
@@ -218,7 +219,8 @@ public sealed class HoverService : IDisposable
     private void CheckCoverage()
     {
         var targets = suspended ? CoverageTargets.Empty : coverageTargets;
-        try { coverage?.Update(targets); CoverageError = null; }
+        // With "on top" off, every client HoverDeck lifted is put back and none is lifted again.
+        try { coverage?.Update(keepOnTop ? targets : CoverageTargets.Empty); CoverageError = null; }
         catch (Exception ex) { CoverageError = ex.Message; }
         try { if (targets.Layers is { Count: > 1 } layers) WindowStacking.Apply(order, layers); }
         catch (Exception ex) { CoverageError = "Client layers: " + ex.Message; }
@@ -229,6 +231,7 @@ public sealed class HoverService : IDisposable
     }
     public void Enable(bool value) => Post(() => { enabled = value; CheckCursor(); });
     public void Suspend(bool value) => Post(() => { suspended = value; CheckCursor(); CheckCoverage(); });
+    public void SetOnTop(bool value) { keepOnTop = value; Post(CheckCoverage); }
     public void SetDelay(int value) => Post(() => Native.Setting(0x2003, value));
     public void Dispose()
     {

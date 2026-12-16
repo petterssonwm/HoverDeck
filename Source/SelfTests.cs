@@ -40,6 +40,9 @@ internal static class SelfTests
             var roundtrip = JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(config, Storage.Json), Storage.Json)!;
             Check("Profiles round-trip paths, negative coordinates and zero delay", roundtrip.DelayMs == 0 && roundtrip.Layouts[0].Slots[0].X == -1920 && roundtrip.Layouts[0].Slots[2].Executable == b);
             Check("Settings saved by the test build with the old carry-over switch still load", JsonSerializer.Deserialize<Settings>("{\"DelayMs\":10,\"CarryModifiers\":false}", Storage.Json)!.DelayMs == 10);
+            var older = JsonSerializer.Deserialize<Settings>("{\"DelayMs\":10}", Storage.Json)!;
+            Check("Older settings keep clients on top with Ctrl + Alt + T as the on-top shortcut", older.ClientsOnTop && older.OnTopHotkeyModifiers == 3 && older.OnTopHotkeyKey == (int)Keys.T);
+            Check("Clients on top turned off is remembered", !JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(new Settings { ClientsOnTop = false }, Storage.Json), Storage.Json)!.ClientsOnTop);
             Check("Nothing held sends no keys", HeldModifiers.Events(HeldModifiers.Held(_ => false)).Length == 0);
             var carried = HeldModifiers.Events(HeldModifiers.Held(k => k is 0xA3 or 0xA0));
             Check("Held right Ctrl and left Shift are released and pressed again, ending pressed, right Ctrl marked extended", carried.Length == 4

@@ -31,9 +31,12 @@ public sealed partial class MainForm : Form
     private readonly Button cancel = Button("Cancel");
     private readonly System.Windows.Forms.Timer refresh = new() { Interval = 1500 }, saveTimer = new() { Interval = 650 };
     private NotifyIcon tray = null!;
+    private readonly ToolStripMenuItem onTopItem = new();
     private TableLayoutPanel mainArea = null!;
     private CancellationTokenSource? launchCancellation;
-    private bool syncing, busy, hotkeyRegistered, closing;
+    private bool syncing, busy, closing;
+    private readonly HashSet<int> hotkeys = new(); // 1: hover focus, 2: clients on top
+    private const int HoverHotkey = 1, OnTopHotkey = 2;
     private FormWindowState restoreState = FormWindowState.Normal;
     private string? lastHoverError;
     private int lastCarryCount;
@@ -63,7 +66,7 @@ public sealed partial class MainForm : Form
             displaysReady = true;
             if (!preview)
             {
-                try { hover = new HoverService(settings.DelayMs); RegisterShortcut(settings.HotkeyModifiers, settings.HotkeyKey); }
+                try { hover = new HoverService(settings.DelayMs); hover.SetOnTop(settings.ClientsOnTop); RegisterShortcut(HoverHotkey, settings.HotkeyModifiers, settings.HotkeyKey); RegisterShortcut(OnTopHotkey, settings.OnTopHotkeyModifiers, settings.OnTopHotkeyKey); }
                 catch (Exception ex) { toggle.Enabled = false; Log("Hover focus unavailable: " + ex.Message); }
             }
             else { toggle.Enabled = false; Log("Preview mode · hover settings are untouched."); }
@@ -212,7 +215,7 @@ public sealed partial class MainForm : Form
             UpdateApplyButton(); UpdateConnectBar(windows);
             if (hover is { CarryCount: var carries } && carries != lastCarryCount) { lastCarryCount = carries; Log(hover.CarryNote); }
             if (hover?.Error is { } err && lastHoverError != err) { lastHoverError = err; Log("Hover focus error: " + err); toggle.Checked = false; }
-            string coverageStatus = "";
+            string coverageStatus = settings.ClientsOnTop ? "" : $"Clients are not kept on top · {OnTopText()} turns it back on";
             if (hover?.CoverageError is { } coverageError)
             {
                 if (lastCoverageError != coverageError) { lastCoverageError = coverageError; Log("Taskbar coverage: " + coverageError); }
@@ -256,11 +259,13 @@ public sealed partial class MainForm : Form
         catch (Exception ex) { Log("Could not complete layout: " + ex.Message); ThemedMessageBox.Show(this, ex.Message, "Layout needs attention", MessageBoxButtons.OK, MessageBoxIcon.Information); }
         finally { busy = false; SetWorkspaceEnabled(true); start.Visible = true; cancel.Visible = cancel.Enabled = false; mainMenu.Enabled = true; SetStatus(""); hover?.Suspend(false); launchCancellation.Dispose(); launchCancellation = null; RefreshClients(); }
     }
-    private void ChooseHotkey() => ChooseHotkey(this);
-    private void ChooseHotkey(IWin32Window owner)
+    private void ChooseHotkey() => ChooseHotkey(this, HoverHotkey);
+    private void ChooseHotkey(IWin32Window owner) => ChooseHotkey(owner, HoverHotkey);
+    private void ChooseHotkey(IWin32Window owner, int id)
     {
-        using var dialog = new Form { Text = "Choose a global toggle shortcut", ClientSize = new(420, 150), StartPosition = FormStartPosition.CenterParent, FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false, BackColor = Surface, ForeColor = Ink, Font = Font, KeyPreview = true };
-        var label = new Label { Text = "Press Ctrl / Alt / Shift plus a letter, number or function key.\nEscape cancels. The shortcut works while WoW is active.", AutoSize = false, Bounds = new(18, 20, 385, 65), ForeColor = Ink };
+        string title = id == HoverHotkey ? "Choose the hover focus shortcut" : "Choose the clients-on-top shortcut";
+        using var dialog = new Form { Text = title, ClientSize = new(420, 150), StartPosition = FormStartPosition.CenterParent, FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false, BackColor = Surface, ForeColor = Ink, Font = Font, KeyPreview = true };
+        var label = new Label { Text = "Press Ctrl / Alt / Shift plus a letter, number or function key.\nEscape cancels. The shortcut works in every program, WoW included.", AutoSize = false, Bounds = new(18, 20, 385, 65), ForeColor = Ink };
         dialog.Controls.Add(label); DialogFrame.Apply(dialog);
         dialog.KeyDown += (_, e) =>
         {
@@ -268,25 +273,43 @@ public sealed partial class MainForm : Form
             if (e.KeyCode is Keys.ControlKey or Keys.ShiftKey or Keys.Menu or Keys.LWin or Keys.RWin) return;
             uint mods = (e.Alt ? 1u : 0) | (e.Control ? 2u : 0) | (e.Shift ? 4u : 0);
             if ((mods & 3) == 0) { label.Text = "Include Ctrl or Alt so the shortcut does not replace normal game keys."; return; }
-            if (!RegisterShortcut(mods, (int)e.KeyCode)) { label.Text = "That shortcut is already in use. Try another combination."; return; }
-            settings.HotkeyModifiers = mods; settings.HotkeyKey = (int)e.KeyCode; UpdateHotkeyLabel(); SaveSoon(); dialog.Close();
+            var other = Shortcut(id == HoverHotkey ? OnTopHotkey : HoverHotkey);
+            if (other.Modifiers == mods && other.Key == (int)e.KeyCode) { label.Text = "HoverDeck already uses that shortcut for " + (id == HoverHotkey ? "clients on top." : "hover focus."); return; }
+            if (!RegisterShortcut(id, mods, (int)e.KeyCode)) { label.Text = "That shortcut is already in use. Try another combination."; return; }
+            if (id == HoverHotkey) { settings.HotkeyModifiers = mods; settings.HotkeyKey = (int)e.KeyCode; UpdateHotkeyLabel(); }
+            else { settings.OnTopHotkeyModifiers = mods; settings.OnTopHotkeyKey = (int)e.KeyCode; UpdateOnTopLabel(); }
+            SaveSoon(); dialog.Close();
         };
         dialog.ShowDialog(owner);
     }
-    private string HotkeyText() => ((settings.HotkeyModifiers & 2) != 0 ? "Ctrl + " : "") + ((settings.HotkeyModifiers & 1) != 0 ? "Alt + " : "") + ((settings.HotkeyModifiers & 4) != 0 ? "Shift + " : "") + (Keys)settings.HotkeyKey;
-    private bool RegisterShortcut(uint modifiers, int key)
+    private (uint Modifiers, int Key) Shortcut(int id) => id == HoverHotkey ? (settings.HotkeyModifiers, settings.HotkeyKey) : (settings.OnTopHotkeyModifiers, settings.OnTopHotkeyKey);
+    private static string ShortcutText(uint modifiers, int key) => ((modifiers & 2) != 0 ? "Ctrl + " : "") + ((modifiers & 1) != 0 ? "Alt + " : "") + ((modifiers & 4) != 0 ? "Shift + " : "") + (Keys)key;
+    private string HotkeyText() => ShortcutText(settings.HotkeyModifiers, settings.HotkeyKey);
+    private string OnTopText() => ShortcutText(settings.OnTopHotkeyModifiers, settings.OnTopHotkeyKey);
+    private bool RegisterShortcut(int id, uint modifiers, int key)
     {
         if (preview) return true;
-        if (hotkeyRegistered) Native.UnregisterHotKey(Handle, 1);
-        if (Native.RegisterHotKey(Handle, 1, modifiers | 0x4000, (uint)key)) { hotkeyRegistered = true; return true; }
-        hotkeyRegistered = Native.RegisterHotKey(Handle, 1, settings.HotkeyModifiers | 0x4000, (uint)settings.HotkeyKey);
-        Log("The global hotkey is in use. Choose another in Settings → Hover focus."); return false;
+        if (hotkeys.Remove(id)) Native.UnregisterHotKey(Handle, id);
+        if (Native.RegisterHotKey(Handle, id, modifiers | 0x4000, (uint)key)) { hotkeys.Add(id); return true; }
+        var (oldModifiers, oldKey) = Shortcut(id);
+        if (Native.RegisterHotKey(Handle, id, oldModifiers | 0x4000, (uint)oldKey)) hotkeys.Add(id);
+        Log($"The {(id == HoverHotkey ? "hover focus" : "clients-on-top")} shortcut {ShortcutText(modifiers, key)} is in use by another program. Choose another in Settings → Hover focus."); return false;
     }
     private void UpdateHotkeyLabel() { toggle.Detail = HotkeyText(); hints.SetToolTip(toggle, "Focus follows the mouse over your WoW clients. Shortcut: " + HotkeyText()); }
+    private void UpdateOnTopLabel() { onTopItem.Text = $"Keep clients on top ({OnTopText()})"; onTopItem.Checked = settings.ClientsOnTop; }
+    // Off: HoverDeck stops lifting clients into the always-on-top band (taskbar coverage and client layers),
+    // so other programs can be used in front of them. Hover focus is separate and keeps its own switch.
+    private void SetClientsOnTop(bool on)
+    {
+        settings.ClientsOnTop = on; hover?.SetOnTop(on); UpdateOnTopLabel(); SaveSoon();
+        Log(on ? "Clients are kept on top again while you play." : $"Clients are no longer kept on top. Other windows can now be used in front of them; {OnTopText()} turns it back on.");
+        RefreshClients();
+    }
     protected override void WndProc(ref Message m)
     {
         if (HandleFrameMessage(ref m)) return;
-        if (m.Msg == 0x0312 && m.WParam == 1 && toggle.Enabled) toggle.Checked = !toggle.Checked;
+        if (m.Msg == 0x0312 && m.WParam == HoverHotkey && toggle.Enabled) toggle.Checked = !toggle.Checked;
+        if (m.Msg == 0x0312 && m.WParam == OnTopHotkey) SetClientsOnTop(!settings.ClientsOnTop);
         bool displaysChanged = m.Msg is 0x007E or 0x001A or 0x02E0; // display, work-area/settings, DPI
         base.WndProc(ref m);
         if (displaysChanged && displaysReady && !closing && !displayRefreshQueued)
@@ -308,7 +331,7 @@ public sealed partial class MainForm : Form
     {
         if (displayApplying) { e.Cancel = true; return; }
         if (busy) { launchCancellation?.Cancel(); e.Cancel = true; Log("Cancelling launch. Close again when placement stops."); return; }
-        closing = true; refresh.Stop(); saveTimer.Stop(); SaveNow(); if (hotkeyRegistered) Native.UnregisterHotKey(Handle, 1); hover?.Dispose(); tray.Visible = false; tray.Dispose(); refresh.Dispose(); saveTimer.Dispose(); base.OnFormClosing(e);
+        closing = true; refresh.Stop(); saveTimer.Stop(); SaveNow(); foreach (int id in hotkeys) Native.UnregisterHotKey(Handle, id); hover?.Dispose(); tray.Visible = false; tray.Dispose(); refresh.Dispose(); saveTimer.Dispose(); base.OnFormClosing(e);
     }
 }
 

@@ -108,7 +108,7 @@ public sealed partial class MainForm
         hints.SetToolTip(start, "Open the ticked clients that are missing and move every open client into place. Already assigned clients are reused; unticked clients are left closed.");
         hints.SetToolTip(apply, "Move the clients that are already open to their positions on the map. Nothing is launched or logged in.");
         Theme(this); slots.BackColor = AppTheme.Rail; logBox.BackColor = Surface; UpdateHotkeyLabel();
-        var trayMenu = new ContextMenuStrip { Renderer = new WorkspaceMenuRenderer() }; trayMenu.Items.Add("Open HoverDeck", null, (_, _) => RestoreWindow()); trayMenu.Items.Add("Toggle WoW hover focus", null, (_, _) => { if (toggle.Enabled) toggle.Checked = !toggle.Checked; }); trayMenu.Items.Add(new ToolStripSeparator()); trayMenu.Items.Add("Exit and restore Windows settings", null, (_, _) => Close());
+        var trayMenu = new ContextMenuStrip { Renderer = new WorkspaceMenuRenderer() }; trayMenu.Items.Add("Open HoverDeck", null, (_, _) => RestoreWindow()); trayMenu.Items.Add("Toggle WoW hover focus", null, (_, _) => { if (toggle.Enabled) toggle.Checked = !toggle.Checked; }); onTopItem.Click += (_, _) => SetClientsOnTop(!settings.ClientsOnTop); trayMenu.Items.Add(onTopItem); UpdateOnTopLabel(); trayMenu.Items.Add(new ToolStripSeparator()); trayMenu.Items.Add("Exit and restore Windows settings", null, (_, _) => Close());
         tray = new NotifyIcon { Icon = Icon, Text = "HoverDeck · hover focus off", ContextMenuStrip = trayMenu, Visible = !preview }; tray.DoubleClick += (_, _) => RestoreWindow();
         Resize += (_, _) =>
         {
@@ -432,7 +432,7 @@ public sealed partial class MainForm
     private void ShowHoverPreferences()
     {
         if (busy || displayApplying) return;
-        using var dialog = new Form { Text = "Hover focus settings", ClientSize = new(520, 310), StartPosition = FormStartPosition.CenterParent, FormBorderStyle = FormBorderStyle.FixedDialog, MinimizeBox = false, MaximizeBox = false, BackColor = Surface, ForeColor = Ink, Font = Font };
+        using var dialog = new Form { Text = "Hover focus settings", ClientSize = new(520, 430), StartPosition = FormStartPosition.CenterParent, FormBorderStyle = FormBorderStyle.FixedDialog, MinimizeBox = false, MaximizeBox = false, BackColor = Surface, ForeColor = Ink, Font = Font };
         var body = new FlowLayoutPanel { Dock = DockStyle.Fill, Padding = new(20), FlowDirection = FlowDirection.TopDown, WrapContents = false };
         body.Controls.Add(new Label { Text = "Focus follows the mouse over your configured WoW clients.\nUse the main toggle or your shortcut to turn it on and off.", Width = 475, Height = 55 });
         var delay = Number(0, 5000); delay.Value = Math.Clamp(settings.DelayMs, 0, 5000);
@@ -440,6 +440,12 @@ public sealed partial class MainForm
         var timing = new FlowLayoutPanel { Width = 475, Height = 40 }; timing.Controls.Add(Label("Delay (milliseconds)")); timing.Controls.Add(new FieldBox(delay, 100)); body.Controls.Add(timing);
         var hotkey = Button(HotkeyText()); hotkey.Width = 210; hotkey.Click += (_, _) => { ChooseHotkey(); hotkey.Text = HotkeyText(); };
         var shortcut = new FlowLayoutPanel { Width = 475, Height = 40 }; shortcut.Controls.Add(Label("Toggle shortcut")); shortcut.Controls.Add(hotkey); body.Controls.Add(shortcut);
+        var onTop = new CheckBox { Text = "Keep clients on top while you play", Checked = settings.ClientsOnTop, AutoSize = true, ForeColor = Ink, Margin = new(0, 8, 0, 4) };
+        onTop.CheckedChanged += (_, _) => { if (onTop.Checked != settings.ClientsOnTop) SetClientsOnTop(onTop.Checked); };
+        body.Controls.Add(onTop);
+        body.Controls.Add(new Label { Text = "Turn this off to use other programs in front of your clients. Taskbar coverage and client layers then pause.", Width = 475, Height = 40, ForeColor = Muted, Font = new("Segoe UI", 9) });
+        var onTopKey = Button(OnTopText()); onTopKey.Width = 210; onTopKey.Click += (_, _) => { ChooseHotkey(dialog, OnTopHotkey); onTopKey.Text = OnTopText(); };
+        var onTopShortcut = new FlowLayoutPanel { Width = 475, Height = 40 }; onTopShortcut.Controls.Add(Label("On-top shortcut")); onTopShortcut.Controls.Add(onTopKey); body.Controls.Add(onTopShortcut);
         body.Controls.Add(new Label { Text = "Changes save immediately. Your previous Windows hover settings return when HoverDeck exits.", Width = 475, Height = 42, ForeColor = Muted, Font = new("Segoe UI", 9) });
         var done = Button("Done"); done.DialogResult = DialogResult.OK; body.Controls.Add(done); dialog.Controls.Add(body); Theme(dialog);
         dialog.ShowDialog(this);
