@@ -301,7 +301,7 @@ public sealed partial class MainForm : Form
     // so other programs can be used in front of them. Hover focus is separate and keeps its own switch.
     private void SetClientsOnTop(bool on)
     {
-        settings.ClientsOnTop = on; hover?.SetOnTop(on); UpdateOnTopLabel(); SaveSoon();
+        settings.ClientsOnTop = on; hover?.SetOnTop(on); UpdateOnTopLabel();
         Log(on ? "Clients are kept on top again while you play." : $"Clients are no longer kept on top. Other windows can now be used in front of them; {OnTopText()} turns it back on.");
         RefreshClients();
     }

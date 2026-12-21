@@ -42,7 +42,8 @@ internal static class SelfTests
             Check("Settings saved by the test build with the old carry-over switch still load", JsonSerializer.Deserialize<Settings>("{\"DelayMs\":10,\"CarryModifiers\":false}", Storage.Json)!.DelayMs == 10);
             var older = JsonSerializer.Deserialize<Settings>("{\"DelayMs\":10}", Storage.Json)!;
             Check("Older settings keep clients on top with Ctrl + Alt + T as the on-top shortcut", older.ClientsOnTop && older.OnTopHotkeyModifiers == 3 && older.OnTopHotkeyKey == (int)Keys.T);
-            Check("Clients on top turned off is remembered", !JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(new Settings { ClientsOnTop = false }, Storage.Json), Storage.Json)!.ClientsOnTop);
+            Check("Clients on top turned off is not saved", !JsonSerializer.Serialize(new Settings { ClientsOnTop = false }, Storage.Json).Contains("ClientsOnTop"));
+            Check("Settings saved by 1.8.6 with clients on top off start with clients on top", JsonSerializer.Deserialize<Settings>("{\"DelayMs\":10,\"ClientsOnTop\":false}", Storage.Json)!.ClientsOnTop);
             Check("Nothing held sends no keys", HeldModifiers.Events(HeldModifiers.Held(_ => false)).Length == 0);
             var carried = HeldModifiers.Events(HeldModifiers.Held(k => k is 0xA3 or 0xA0));
             Check("Held right Ctrl and left Shift are released and pressed again, ending pressed, right Ctrl marked extended", carried.Length == 4

@@ -443,7 +443,7 @@ public sealed partial class MainForm
         var onTop = new CheckBox { Text = "Keep clients on top while you play", Checked = settings.ClientsOnTop, AutoSize = true, ForeColor = Ink, Margin = new(0, 8, 0, 4) };
         onTop.CheckedChanged += (_, _) => { if (onTop.Checked != settings.ClientsOnTop) SetClientsOnTop(onTop.Checked); };
         body.Controls.Add(onTop);
-        body.Controls.Add(new Label { Text = "Turn this off to use other programs in front of your clients. Taskbar coverage and client layers then pause.", Width = 475, Height = 40, ForeColor = Muted, Font = new("Segoe UI", 9) });
+        body.Controls.Add(new Label { Text = "Turn this off to use other programs in front of your clients. Taskbar coverage and client layers then pause. HoverDeck turns it back on each time it starts.", Width = 475, Height = 40, ForeColor = Muted, Font = new("Segoe UI", 9) });
         var onTopKey = Button(OnTopText()); onTopKey.Width = 210; onTopKey.Click += (_, _) => { ChooseHotkey(dialog, OnTopHotkey); onTopKey.Text = OnTopText(); };
         var onTopShortcut = new FlowLayoutPanel { Width = 475, Height = 40 }; onTopShortcut.Controls.Add(Label("On-top shortcut")); onTopShortcut.Controls.Add(onTopKey); body.Controls.Add(onTopShortcut);
         body.Controls.Add(new Label { Text = "Changes save immediately. Your previous Windows hover settings return when HoverDeck exits.", Width = 475, Height = 42, ForeColor = Muted, Font = new("Segoe UI", 9) });

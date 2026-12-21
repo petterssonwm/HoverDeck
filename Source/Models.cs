@@ -45,7 +45,8 @@ public sealed class Settings
     public uint HotkeyModifiers { get; set; } = 3;
     public int HotkeyKey { get; set; } = (int)Keys.H;
     // False: clients are never lifted into the always-on-top band, so other windows can be used over them.
-    public bool ClientsOnTop { get; set; } = true;
+    // Not saved: every start of HoverDeck keeps clients on top again (1.8.6 saved it; that value is ignored).
+    [System.Text.Json.Serialization.JsonIgnore] public bool ClientsOnTop { get; set; } = true;
     public uint OnTopHotkeyModifiers { get; set; } = 3;
     public int OnTopHotkeyKey { get; set; } = (int)Keys.T;
     public string ActiveLayout { get; set; } = "My WoW layout";
